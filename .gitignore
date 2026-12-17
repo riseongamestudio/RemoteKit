@@ -1,0 +1,11 @@
+/target/
+**/target/
+*.key
+*.pem
+*.log
+*.mp4
+*.mov
+.env*
+/local/
+/sessions/
+/state/
