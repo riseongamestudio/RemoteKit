@@ -1,0 +1,18 @@
+[package]
+name = "remotekit-ssh"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.91"
+license = "MIT"
+description = "App-scoped loopback SSH forwarding over PeerLink"
+publish = false
+
+[dependencies]
+# Public, immutable revision including discovery retry and opt-in stream tuning.
+peerlink = { git = "https://github.com/riseongamestudio/PeerLink.git", rev = "00f9f0c5849da469949db4e69c04280c5734602d" }
+iroh = { version = "=1.7.0", default-features = false, features = ["tls-ring"] }
+tokio = { version = "1", features = ["net", "time", "rt-multi-thread", "macros", "io-util", "sync", "signal"] }
+
+[profile.dev]
+debug = 0
+incremental = false

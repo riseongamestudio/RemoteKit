@@ -1,0 +1,10 @@
+{
+  "ssh_host": "mobile-host",
+  "ssh": "ssh",
+  "adb": "adb",
+  "scrcpy": "scrcpy",
+  "remote_adb_port": 5037,
+  "remote_python": "python3",
+  "iphone_lease_command": ["python3", "-u", "/opt/mobile-capture/lease.py"],
+  "iphone_viewer_command": ["/path/to/RemoteKitIPhoneMirror.exe", "{url}"]
+}
