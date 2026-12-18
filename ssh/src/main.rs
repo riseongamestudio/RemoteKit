@@ -125,6 +125,9 @@ mod tests {
         assert!(parse(input("--help")).unwrap().is_none());
         let args = parse(input("client --namespace org.example.ssh --key-file local/pair.key --local-ip 192.0.2.10 --peer-ip 192.0.2.11")).unwrap().unwrap();
         assert!(!args.config.allow_community_relay);
+        let auto = parse(input("client --auto --namespace org.example.ssh --key-file local/pair.key")).unwrap().unwrap();
+        assert!(auto.config.auto);
+        assert!(auto.config.allow_community_relay);
         assert!(
             parse(input(
                 "client --relay-only --namespace org.example.ssh --key-file local/pair.key"
