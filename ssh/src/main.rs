@@ -7,6 +7,7 @@ const HELP: &str = "remotekit-ssh <client|server> --namespace APP --key-file FIL
   --listen LOOPBACK:PORT           Client TCP listener (default 127.0.0.1:42222)
   --target LOOPBACK:PORT           Host SSH service (default 127.0.0.1:22)
   --allow-community-relay          Explicitly enable public relay/discovery fallback
+  --auto                            Use paired-identity discovery; no LAN addresses
   --relay-only                     Disable direct (requires relay opt-in)
 
 Use an independent namespace + random private pairing file for each app/pair.
@@ -44,6 +45,10 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<Arguments>> {
         }
         match flag.as_str() {
             "--allow-community-relay" => config.allow_community_relay = true,
+            "--auto" => {
+                config.auto = true;
+                config.allow_community_relay = true;
+            }
             "--relay-only" => config.relay_only = true,
             "--help" | "-h" => return Ok(None),
             _ => {
@@ -54,6 +59,7 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<Arguments>> {
                         | "--key-file"
                         | "--local-ip"
                         | "--peer-ip"
+                        | "--auto"
                         | "--quic-port"
                         | "--listen"
                         | "--target"

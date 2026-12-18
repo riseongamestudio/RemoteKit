@@ -1869,7 +1869,7 @@ checksum = "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba"
 [[package]]
 name = "peerlink"
 version = "0.1.0"
-source = "git+https://github.com/riseongamestudio/PeerLink.git?rev=00f9f0c5849da469949db4e69c04280c5734602d#00f9f0c5849da469949db4e69c04280c5734602d"
+source = "git+https://github.com/riseongamestudio/PeerLink.git?rev=eabc91f18bb92c56d380745f061370ea8dc0051c#eabc91f18bb92c56d380745f061370ea8dc0051c"
 dependencies = [
  "base64 0.22.1",
  "blake3",

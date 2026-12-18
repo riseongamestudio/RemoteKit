@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 # Public, immutable revision including discovery retry and opt-in stream tuning.
-peerlink = { git = "https://github.com/riseongamestudio/PeerLink.git", rev = "00f9f0c5849da469949db4e69c04280c5734602d" }
+peerlink = { git = "https://github.com/riseongamestudio/PeerLink.git", rev = "eabc91f18bb92c56d380745f061370ea8dc0051c" }
 iroh = { version = "=1.7.0", default-features = false, features = ["tls-ring"] }
 tokio = { version = "1", features = ["net", "time", "rt-multi-thread", "macros", "io-util", "sync", "signal"] }
 

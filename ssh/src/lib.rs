@@ -31,6 +31,15 @@ fn route(c: &Connection, expected: Ipv4Addr) -> bool {
         _ => false,
     }
 }
+fn route_any(c: &Connection) -> bool {
+    c.paths().iter().any(|path| {
+        path.is_selected()
+            && matches!(
+                path.remote_addr(),
+                iroh::TransportAddr::Relay(_) | iroh::TransportAddr::Ip(_)
+            )
+    })
+}
 async fn direct(
     key: &PairKey,
     local: Ipv4Addr,
@@ -61,6 +70,17 @@ async fn connect(
     port: u16,
     config: &Config,
 ) -> Result<(StreamEndpoint, Connection, Ipv4Addr)> {
+    if config.auto {
+        note("discovering paired identity route");
+        let ep = StreamEndpoint::dialer_with_transport(key, RemoteConfig::Auto, direct_transport())
+            .await?;
+        let (c, _) = ep.connect_with_discovery().await?;
+        if !route_any(&c) {
+            return Err("discovery returned no authenticated path".into());
+        }
+        note("connected verified direct or relay");
+        return Ok((ep, c, Ipv4Addr::UNSPECIFIED));
+    }
     if !config.relay_only
         && let Ok(d) = direct(key, local, peer, port).await
     {
@@ -134,6 +154,8 @@ pub struct Config {
     pub target: SocketAddr,
     pub allow_community_relay: bool,
     pub relay_only: bool,
+    /// Address-free mode. The paired identity is the only persistent peer hint.
+    pub auto: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -146,6 +168,7 @@ impl Default for Config {
             target: (Ipv4Addr::LOCALHOST, 22).into(),
             allow_community_relay: false,
             relay_only: false,
+            auto: false,
         }
     }
 }
@@ -160,7 +183,7 @@ impl Config {
         if self.relay_only && !self.allow_community_relay {
             return Err("relay-only requires explicit community relay opt-in".into());
         }
-        if !self.relay_only {
+        if !self.relay_only && !self.auto {
             for ip in [self.local_ip, self.peer_ip] {
                 if ip.is_unspecified() || ip.is_multicast() || ip.is_broadcast() {
                     return Err(
@@ -220,7 +243,7 @@ pub async fn run(key: PairKey, config: Config) -> Result<()> {
                     )
                     .await
                     {
-                        Ok(ep) => serve(ep, expected, target, permits.clone()).await,
+                        Ok(ep) => serve(ep, expected, config.auto, target, permits.clone()).await,
                         Err(_) => note("listener unavailable; retrying in 5 seconds"),
                     }
                     tokio::time::sleep(Duration::from_secs(5)).await;
@@ -228,7 +251,14 @@ pub async fn run(key: PairKey, config: Config) -> Result<()> {
             }
         };
         let direct = async {
-            if !config.relay_only {
+            if config.auto {
+                listen(
+                    RemoteConfig::Auto,
+                    Ipv4Addr::UNSPECIFIED,
+                    direct_transport(),
+                )
+                .await;
+            } else if !config.relay_only {
                 listen(
                     RemoteConfig::Direct {
                         bind: (config.local_ip, config.quic_port).into(),
@@ -258,6 +288,7 @@ pub async fn run(key: PairKey, config: Config) -> Result<()> {
 async fn serve(
     ep: StreamEndpoint,
     peer: Ipv4Addr,
+    auto: bool,
     target: SocketAddr,
     permits: Arc<tokio::sync::Semaphore>,
 ) {
@@ -266,11 +297,13 @@ async fn serve(
             tokio::time::sleep(Duration::from_millis(100)).await;
             continue;
         };
-        if !route(&c, peer) {
+        if !(if auto { route_any(&c) } else { route(&c, peer) }) {
             c.close(1u32.into(), b"unexpected path");
             continue;
         }
-        note(if peer.is_unspecified() {
+        note(if auto {
+            "accepted verified direct or relay"
+        } else if peer.is_unspecified() {
             "accepted verified relay only"
         } else {
             "accepted pinned direct"
@@ -278,7 +311,7 @@ async fn serve(
         let slots = permits.clone();
         tokio::spawn(async move {
             while let Ok(stream) = c.accept_bi().await {
-                if !route(&c, peer) {
+                if !(if auto { route_any(&c) } else { route(&c, peer) }) {
                     break;
                 }
                 let Ok(slot) = slots.clone().try_acquire_owned() else {
@@ -516,6 +549,7 @@ mod tests {
             let serving = tokio::spawn(serve(
                 host,
                 Ipv4Addr::LOCALHOST,
+                false,
                 target_addr,
                 Arc::new(tokio::sync::Semaphore::new(48)),
             ));
