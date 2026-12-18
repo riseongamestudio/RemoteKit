@@ -17,10 +17,10 @@ cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-The dependency is pinned to public PeerLink commit
-`00f9f0c5849da469949db4e69c04280c5734602d`, not a mutable branch, local path or
-private vendored core. It includes discovery retry and endpoint-specific transport
-tuning. Cargo.lock records the complete dependency resolution.
+The dependency is pinned to the public PeerLink commit
+`eabc91f18bb92c56d380745f061370ea8dc0051c` through the `github-riseon` SSH
+host alias. It is not a mutable branch, local path or private vendored core.
+Cargo is configured to use the Git CLI so the `riseon-admin` SSH key is used.
 
 ## Configure an independent pair
 
@@ -47,13 +47,18 @@ target TCP addresses must be loopback; wildcard/public binds are rejected before
 an endpoint opens. Pairing secrets and namespaces scope QUIC identity; local ports
 do not. A transport pairing never replaces normal SSH authentication.
 
-To opt into public community relay and address discovery on both endpoints, add
-`--allow-community-relay`. Direct is attempted for two seconds, then relay-only
-discovery can wait up to PeerLink's 30-second connection deadline. Add
-`--relay-only` as well to disable direct entirely; this still requires the
-explicit opt-in flag. Relay use contacts public services and is subject to their
-capacity and availability. No account-backed adapter or provider login is
-implemented here.
+For a persistent pairing that survives Wi-Fi, mobile-data and ISP changes, use
+`--auto` on both endpoints. This uses the paired identity with direct-or-relay
+discovery and does not persist a LAN address:
+
+```sh
+remotekit-ssh server --auto --namespace org.example.tools.ssh --key-file /private/pair.key
+remotekit-ssh client --auto --namespace org.example.tools.ssh --key-file /private/pair.key
+```
+
+`--allow-community-relay` remains available for explicit legacy relay mode, and
+`--relay-only` disables direct paths. Relay use contacts public services and is
+subject to their capacity and availability.
 
 ## Session behavior
 

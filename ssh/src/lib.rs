@@ -132,6 +132,7 @@ fn direct_transport() -> iroh::endpoint::QuicTransportConfig {
         .initial_mtu(1200)
         .mtu_discovery_config(None)
         .enable_segmentation_offload(false)
+        .keep_alive_interval(Duration::from_secs(3))
         .send_window(524288)
         .build()
 }
@@ -179,6 +180,9 @@ impl Config {
         }
         if self.listen.port() == 0 || self.target.port() == 0 || self.quic_port == 0 {
             return Err("ports must be nonzero".into());
+        }
+        if self.auto && (self.relay_only || !self.allow_community_relay) {
+            return Err("auto requires discovery and cannot be relay-only".into());
         }
         if self.relay_only && !self.allow_community_relay {
             return Err("relay-only requires explicit community relay opt-in".into());
@@ -271,7 +275,7 @@ pub async fn run(key: PairKey, config: Config) -> Result<()> {
             }
         };
         let relay = async {
-            if config.allow_community_relay {
+            if config.allow_community_relay && !config.auto {
                 listen(
                     RemoteConfig::RelayOnly,
                     Ipv4Addr::UNSPECIFIED,
@@ -390,6 +394,7 @@ async fn client(
                     // Only new sessions try the recovered LAN. Each active bridge
                     // holds its own endpoint, including during the old relay's drain.
                     if let Some((_, _, addr, last)) = lock.as_mut()
+                        && !config.auto
                         && !config.relay_only
                         && addr.is_unspecified()
                         && last.elapsed() >= Duration::from_secs(10)
@@ -439,7 +444,13 @@ async fn client(
                     tx.write_all(MARK).await?;
                     let mut header = [0; 4];
                     rx.read_exact(&mut header).await?;
-                    if &header != b"SSH-" || !route(&c, selected) {
+                    if &header != b"SSH-"
+                        || !(if config.auto {
+                            route_any(&c)
+                        } else {
+                            route(&c, selected)
+                        })
+                    {
                         return Err("bad path or banner".into());
                     }
                     Ok::<_, Box<dyn std::error::Error + Send + Sync>>((tx, rx))
